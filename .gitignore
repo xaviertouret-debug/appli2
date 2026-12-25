@@ -1,0 +1,11 @@
+*.iml
+.gradle
+/local.properties
+/.idea
+/.settings
+/build
+/captures
+/.externalNativeBuild
+/.cxx
+/local
+/app/build

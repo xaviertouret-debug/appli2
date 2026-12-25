@@ -5,7 +5,6 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.xaviertouret.reunicr.AppState
-import com.xaviertouret.reunicr.data.Reunion
 
 @Composable
 fun AppNav() {
@@ -14,13 +13,17 @@ fun AppNav() {
         composable("home") {
             HomeScreen(
                 reunions = AppState.reunions.sortedByDescending { it.dateEpochMs },
+                dossiers = AppState.dossiers,
                 recordingActive = AppState.recordingState.active,
                 recordingElapsedMs = AppState.recordingState.elapsedMs,
                 onOpenMeeting = { reunion -> navController.navigate("meeting/${reunion.id}") },
-                onNewMeeting = { title ->
-                    val reunion = Reunion(title = title)
+                onCreateReunion = { reunion, demarrer ->
                     AppState.upsertReunion(reunion)
-                    navController.navigate("record/${reunion.id}")
+                    if (demarrer) {
+                        navController.navigate("record/${reunion.id}")
+                    } else {
+                        navController.navigate("meeting/${reunion.id}")
+                    }
                 },
                 onOpenRecording = {
                     AppState.recordingState.reunionId?.let { id ->

@@ -16,6 +16,19 @@ fun formatDuration(ms: Long): String {
     )
 }
 
+fun parseDateFr(texte: String, defaut: Long): Long {
+    if (texte.isBlank()) return defaut
+    return try {
+        SimpleDateFormat("dd/MM/yyyy", Locale.FRANCE).apply { isLenient = false }
+            .parse(texte.trim())?.time ?: defaut
+    } catch (e: Exception) {
+        defaut
+    }
+}
+
+fun formatDateCourte(epochMs: Long): String =
+    SimpleDateFormat("dd/MM/yyyy", Locale.FRANCE).format(Date(epochMs))
+
 fun docxFileName(title: String): String {
     val safe = title
         .replace(Regex("[^A-Za-z0-9À-ÿ_-]+"), "_")

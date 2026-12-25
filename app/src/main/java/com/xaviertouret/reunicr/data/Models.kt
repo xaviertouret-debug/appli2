@@ -25,7 +25,15 @@ data class Reunion(
     var durationMs: Long = 0,
     var participants: MutableList<String> = mutableListOf(),
     var speakers: MutableList<Speaker> = mutableListOf(),
-    var segments: MutableList<TranscriptSegment> = mutableListOf()
+    var segments: MutableList<TranscriptSegment> = mutableListOf(),
+    var dossierId: String? = null,
+    var exportee: Boolean = false
+)
+
+data class Dossier(
+    val id: String = UUID.randomUUID().toString(),
+    var nom: String = "",
+    var parentId: String? = null
 )
 
 data class AppSettings(

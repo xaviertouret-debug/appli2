@@ -7,6 +7,12 @@ et produire un compte rendu structuré avec relevé de décisions, exportable en
 
 - **Enregistrement audio** en arrière-plan (service de premier plan, format .m4a), avec lecture
   de l'audio depuis le détail d'une réunion.
+- **Import** : importez une transcription texte (détection automatique des locuteurs au format
+  « Nom : texte ») ou un fichier audio, rangés dans le dossier courant.
+- **Dossiers et sous-dossiers** : organisez vos réunions dans une arborescence (création,
+  renommage, suppression avec déplacement du contenu vers le parent, fil d'Ariane).
+- **Tableau de bord** : compteurs cliquables des réunions à exporter, exportées et à venir,
+  avec liste filtrée correspondante. Une réunion est marquée « exportée » après chaque export Word.
 - **Transcription en direct sur l'appareil** via la reconnaissance vocale embarquée
   (`SpeechRecognizer`, français). Aucun audio ni texte n'est envoyé sur un serveur.
 - **Identification des locuteurs par attribution** : on crée les locuteurs (Alice, Bob, …),

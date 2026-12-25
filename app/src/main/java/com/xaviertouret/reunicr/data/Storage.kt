@@ -14,6 +14,7 @@ class Storage(context: Context) {
 
     private val reunionsFile = File(dataDir, "reunions.json")
     private val settingsFile = File(dataDir, "settings.json")
+    private val dossiersFile = File(dataDir, "dossiers.json")
 
     @Synchronized
     fun loadReunions(): List<Reunion> {
@@ -78,6 +79,8 @@ class Storage(context: Context) {
         json.put("dateEpochMs", reunion.dateEpochMs)
         json.put("audioFilePath", reunion.audioFilePath ?: JSONObject.NULL)
         json.put("durationMs", reunion.durationMs)
+        json.put("dossierId", reunion.dossierId ?: JSONObject.NULL)
+        json.put("exportee", reunion.exportee)
         json.put("participants", JSONArray(reunion.participants))
         val speakers = JSONArray()
         reunion.speakers.forEach { speaker ->
@@ -145,7 +148,42 @@ class Storage(context: Context) {
             durationMs = json.optLong("durationMs"),
             participants = participants,
             speakers = speakers,
-            segments = segments
+            segments = segments,
+            dossierId = json.optString("dossierId").takeIf { it.isNotBlank() && it != "null" },
+            exportee = json.optBoolean("exportee", false)
         )
+    }
+
+    @Synchronized
+    fun loadDossiers(): List<Dossier> {
+        if (!dossiersFile.exists()) return emptyList()
+        val array = JSONArray(dossiersFile.readText())
+        val result = mutableListOf<Dossier>()
+        for (index in 0 until array.length()) {
+            val json = array.getJSONObject(index)
+            result.add(
+                Dossier(
+                    id = json.optString("id"),
+                    nom = json.optString("nom"),
+                    parentId = json.optString("parentId").takeIf { it.isNotBlank() && it != "null" }
+                )
+            )
+        }
+        return result
+    }
+
+    @Synchronized
+    fun saveDossiers(dossiers: List<Dossier>) {
+        val array = JSONArray()
+        dossiers.forEach { dossier ->
+            array.put(
+                JSONObject().apply {
+                    put("id", dossier.id)
+                    put("nom", dossier.nom)
+                    put("parentId", dossier.parentId ?: JSONObject.NULL)
+                }
+            )
+        }
+        dossiersFile.writeText(array.toString(2))
     }
 }

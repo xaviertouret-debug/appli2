@@ -3,6 +3,8 @@ package com.xaviertouret.reunicr.ui
 import android.content.Context
 import android.media.MediaPlayer
 import android.widget.Toast
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -47,6 +49,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.xaviertouret.reunicr.AppState
 import com.xaviertouret.reunicr.cr.DocxExporter
+import com.xaviertouret.reunicr.data.Dossier
 import com.xaviertouret.reunicr.data.ExportMode
 import com.xaviertouret.reunicr.data.Reunion
 import java.io.File
@@ -66,6 +69,7 @@ fun MeetingDetailScreen(
     var showParticipantDialog by remember { mutableStateOf(false) }
     var newParticipantName by remember { mutableStateOf("") }
     var showDeleteDialog by remember { mutableStateOf(false) }
+    var showDossierPicker by remember { mutableStateOf(false) }
     var anonymize by remember { mutableStateOf(AppState.settings.anonymizeByDefault) }
     var exportMode by remember { mutableStateOf(ExportMode.COMPLET) }
 
@@ -119,6 +123,12 @@ fun MeetingDetailScreen(
                         Text(
                             "Participants : ${reunion.participants.joinToString(", ").ifBlank { "Non renseignés" }}"
                         )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Dossier : ${nomDossier(reunion.dossierId, AppState.dossiers)}")
+                            TextButton(onClick = { showDossierPicker = true }) {
+                                Text("Changer")
+                            }
+                        }
                         Row {
                             TextButton(onClick = { showParticipantDialog = true }) {
                                 Text("+ Participant")
@@ -226,6 +236,8 @@ fun MeetingDetailScreen(
                     onClick = {
                         val file = exportFile()
                         DocxExporter.exportDocx(reunion, AppState.settings, anonymize, file, mode = exportMode)
+                        reunion.exportee = true
+                        AppState.upsertReunion(reunion)
                         DocxExporter.share(context, file)
                     },
                     modifier = Modifier.fillMaxWidth()
@@ -238,6 +250,8 @@ fun MeetingDetailScreen(
                     onClick = {
                         val file = exportFile()
                         DocxExporter.exportDocx(reunion, AppState.settings, anonymize, file, mode = exportMode)
+                        reunion.exportee = true
+                        AppState.upsertReunion(reunion)
                         val saved = DocxExporter.saveToDocuments(context, file, file.name)
                         val message = if (saved) {
                             "Compte rendu enregistré dans Documents."
@@ -338,6 +352,41 @@ fun MeetingDetailScreen(
             }
         )
     }
+    if (showDossierPicker) {
+        AlertDialog(
+            onDismissRequest = { showDossierPicker = false },
+            title = { Text("Déplacer vers un dossier") },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    TextButton(
+                        onClick = {
+                            reunion.dossierId = null
+                            AppState.upsertReunion(reunion)
+                            showDossierPicker = false
+                        }
+                    ) {
+                        Text("Racine")
+                    }
+                    aplatirDossiers(AppState.dossiers).forEach { (dossier, profondeur) ->
+                        TextButton(
+                            onClick = {
+                                reunion.dossierId = dossier.id
+                                AppState.upsertReunion(reunion)
+                                showDossierPicker = false
+                            }
+                        ) {
+                            Text("      ".repeat(profondeur) + dossier.nom)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showDossierPicker = false }) {
+                    Text("Fermer")
+                }
+            }
+        )
+    }
 }
 
 @Composable
@@ -378,4 +427,21 @@ private fun AudioButton(audioPath: String) {
         Spacer(Modifier.width(4.dp))
         Text(if (playing) "Pause" else "Audio")
     }
+}
+
+private fun nomDossier(dossierId: String?, dossiers: List<Dossier>): String =
+    dossiers.firstOrNull { it.id == dossierId }?.nom ?: "Racine"
+
+private fun aplatirDossiers(dossiers: List<Dossier>): List<Pair<Dossier, Int>> {
+    val resultat = mutableListOf<Pair<Dossier, Int>>()
+
+    fun descendre(parentId: String?, profondeur: Int) {
+        dossiers.filter { it.parentId == parentId }.forEach { dossier ->
+            resultat.add(dossier to profondeur)
+            descendre(dossier.id, profondeur + 1)
+        }
+    }
+
+    descendre(null, 0)
+    return resultat
 }

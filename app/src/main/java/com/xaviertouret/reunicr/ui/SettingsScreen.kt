@@ -44,8 +44,7 @@ fun SettingsScreen(onBack: () -> Unit) {
     ) { uri ->
         uri?.let { selected ->
             copyToMedia(context, selected, "logo")?.let { path ->
-                settings.orgLogoPath = path
-                AppState.saveSettings()
+                AppState.updateSettings { orgLogoPath = path }
             }
         }
     }
@@ -54,8 +53,7 @@ fun SettingsScreen(onBack: () -> Unit) {
     ) { uri ->
         uri?.let { selected ->
             copyToMedia(context, selected, "header")?.let { path ->
-                settings.headerTemplatePath = path
-                AppState.saveSettings()
+                AppState.updateSettings { headerTemplatePath = path }
             }
         }
     }
@@ -83,9 +81,8 @@ fun SettingsScreen(onBack: () -> Unit) {
             Text("Papier en-tête des comptes rendus", style = MaterialTheme.typography.titleLarge)
             OutlinedTextField(
                 value = settings.orgName,
-                onValueChange = {
-                    settings.orgName = it
-                    AppState.saveSettings()
+                onValueChange = { nouveau ->
+                    AppState.updateSettings { orgName = nouveau }
                 },
                 label = { Text("Nom de l'organisation") },
                 singleLine = true,
@@ -93,9 +90,8 @@ fun SettingsScreen(onBack: () -> Unit) {
             )
             OutlinedTextField(
                 value = settings.orgAddress,
-                onValueChange = {
-                    settings.orgAddress = it
-                    AppState.saveSettings()
+                onValueChange = { nouveau ->
+                    AppState.updateSettings { orgAddress = nouveau }
                 },
                 label = { Text("Adresse / coordonnées") },
                 singleLine = true,
@@ -124,9 +120,8 @@ fun SettingsScreen(onBack: () -> Unit) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Switch(
                     checked = settings.anonymizeByDefault,
-                    onCheckedChange = {
-                        settings.anonymizeByDefault = it
-                        AppState.saveSettings()
+                    onCheckedChange = { nouveau ->
+                        AppState.updateSettings { anonymizeByDefault = nouveau }
                     }
                 )
                 Text("Anonymiser les identités avant chaque export")
@@ -141,9 +136,8 @@ fun SettingsScreen(onBack: () -> Unit) {
             Text("Préférences", style = MaterialTheme.typography.titleLarge)
             OutlinedTextField(
                 value = settings.userName,
-                onValueChange = {
-                    settings.userName = it
-                    AppState.saveSettings()
+                onValueChange = { nouveau ->
+                    AppState.updateSettings { userName = nouveau }
                 },
                 label = { Text("Votre nom") },
                 singleLine = true,

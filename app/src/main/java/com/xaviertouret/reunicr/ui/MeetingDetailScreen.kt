@@ -78,6 +78,8 @@ fun MeetingDetailScreen(
     var newParticipantName by remember { mutableStateOf("") }
     var showDeleteDialog by remember { mutableStateOf(false) }
     var showDossierPicker by remember { mutableStateOf(false) }
+    var showDateDialog by remember { mutableStateOf(false) }
+    var dateEdition by remember { mutableStateOf("") }
     var anonymize by remember { mutableStateOf(AppState.settings.anonymizeByDefault) }
     var exportMode by remember { mutableStateOf(ExportMode.COMPLET) }
 
@@ -151,7 +153,21 @@ fun MeetingDetailScreen(
             item {
                 Card {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(formatDate(reunion.dateEpochMs), style = MaterialTheme.typography.titleMedium)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                formatDate(reunion.dateEpochMs),
+                                style = MaterialTheme.typography.titleMedium,
+                                modifier = Modifier.weight(1f)
+                            )
+                            TextButton(
+                                onClick = {
+                                    dateEdition = formatDateCourte(reunion.dateEpochMs)
+                                    showDateDialog = true
+                                }
+                            ) {
+                                Text("Modifier")
+                            }
+                        }
                         Text("Durée : ${formatDuration(reunion.durationMs)}")
                         Text(
                             "Participants : ${reunion.participants.joinToString(", ").ifBlank { "Non renseignés" }}"
@@ -420,6 +436,45 @@ fun MeetingDetailScreen(
             }
         )
     }
+    if (showDateDialog) {
+        AlertDialog(
+            onDismissRequest = { showDateDialog = false },
+            title = { Text("Modifier la date de la réunion") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = dateEdition,
+                        onValueChange = { dateEdition = it },
+                        label = { Text("Date (JJ/MM/AAAA ou AAAA-MM-JJ)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Text(
+                        "Date interprétée : ${formatDateCourte(parseDateFr(dateEdition, reunion.dateEpochMs))}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        reunion.dateEpochMs = parseDateFr(dateEdition, reunion.dateEpochMs)
+                        AppState.upsertReunion(reunion)
+                        showDateDialog = false
+                    }
+                ) {
+                    Text("Enregistrer")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDateDialog = false }) {
+                    Text("Annuler")
+                }
+            }
+        )
+    }
+
     if (showDossierPicker) {
         AlertDialog(
             onDismissRequest = { showDossierPicker = false },

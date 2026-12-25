@@ -167,7 +167,7 @@ fun HomeScreen(
     val sousDossiers = dossiers.filter { it.parentId == dossierCourantId }
     val listeAffichee = if (modeDashboard) {
         when (filtre) {
-            "a_exporter" -> reunions.filter { !it.exportee }
+            "a_exporter" -> reunions.filter { !it.exportee && it.dateEpochMs <= maintenant }
             "exportees" -> reunions.filter { it.exportee }
             "a_venir" -> reunions.filter { it.dateEpochMs > maintenant }
             else -> reunions
@@ -176,7 +176,7 @@ fun HomeScreen(
         reunions.filter { it.dossierId == dossierCourantId }
     }.sortedByDescending { it.dateEpochMs }
 
-    val nbAExporter = reunions.count { !it.exportee }
+    val nbAExporter = reunions.count { !it.exportee && it.dateEpochMs <= maintenant }
     val nbExportees = reunions.count { it.exportee }
     val nbAVenir = reunions.count { it.dateEpochMs > maintenant }
 
@@ -342,9 +342,14 @@ fun HomeScreen(
                     OutlinedTextField(
                         value = nouvelleDate,
                         onValueChange = { nouvelleDate = it },
-                        label = { Text("Date (JJ/MM/AAAA)") },
+                        label = { Text("Date (JJ/MM/AAAA ou AAAA-MM-JJ)") },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
+                    )
+                    Text(
+                        "Date interprétée : ${formatDateCourte(parseDateFr(nouvelleDate, System.currentTimeMillis()))}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary
                     )
                     Text(
                         "Vous pourrez ensuite enregistrer la réunion, ou importer un audio ou une transcription depuis l'accueil.",

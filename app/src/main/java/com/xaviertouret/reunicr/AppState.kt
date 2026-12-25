@@ -75,8 +75,10 @@ object AppState {
         dossiers = storage.loadDossiers()
     }
 
-    fun saveSettings() {
-        storage.saveSettings(settings)
-        settings = settings.copy()
+    fun updateSettings(block: AppSettings.() -> Unit) {
+        val nouveau = settings.copy()
+        nouveau.block()
+        storage.saveSettings(nouveau)
+        settings = nouveau
     }
 }

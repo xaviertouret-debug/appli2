@@ -18,12 +18,16 @@ fun formatDuration(ms: Long): String {
 
 fun parseDateFr(texte: String, defaut: Long): Long {
     if (texte.isBlank()) return defaut
-    return try {
-        SimpleDateFormat("dd/MM/yyyy", Locale.FRANCE).apply { isLenient = false }
-            .parse(texte.trim())?.time ?: defaut
-    } catch (e: Exception) {
-        defaut
+    val nettoye = texte.trim()
+    val formats = listOf("dd/MM/yyyy", "dd-MM-yyyy", "dd.MM.yyyy", "yyyy-MM-dd")
+    for (format in formats) {
+        try {
+            val date = SimpleDateFormat(format, Locale.FRANCE).apply { isLenient = false }.parse(nettoye)
+            if (date != null) return date.time
+        } catch (e: Exception) {
+        }
     }
+    return defaut
 }
 
 fun formatDateCourte(epochMs: Long): String =

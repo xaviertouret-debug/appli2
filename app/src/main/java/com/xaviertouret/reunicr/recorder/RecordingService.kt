@@ -7,6 +7,7 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.media.MediaPlayer
 import android.media.MediaRecorder
 import android.os.Build
 import android.os.Handler
@@ -32,9 +33,12 @@ class RecordingService : Service() {
     private var recorder: MediaRecorder? = null
     private var speechRecognizer: SpeechRecognizer? = null
     private var audioFile: File? = null
+    private var mediaPlayer: MediaPlayer? = null
     private var reunionId: String? = null
     private var startEpochMs: Long = 0
     private var shouldListen = false
+    private var modeFichier = false
+    private var dureeAudioMs: Long = 0
 
     private val restartRunnable = Runnable {
         if (shouldListen) startListening()
@@ -60,6 +64,10 @@ class RecordingService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_START -> startRecording(intent.getStringExtra(EXTRA_REUNION_ID))
+            ACTION_TRANSCRIBE_FILE -> startFileTranscription(
+                intent.getStringExtra(EXTRA_REUNION_ID),
+                intent.getStringExtra(EXTRA_AUDIO_PATH)
+            )
             ACTION_STOP -> stopRecording()
         }
         return START_NOT_STICKY
@@ -73,6 +81,7 @@ class RecordingService : Service() {
     private fun startRecording(id: String?) {
         if (AppState.recordingState.active) return
         val reunion = id?.let { AppState.reunion(it) } ?: return
+        modeFichier = false
         reunionId = reunion.id
         startEpochMs = System.currentTimeMillis()
         startForeground(NOTIFICATION_ID, buildNotification(reunion.title))
@@ -106,6 +115,43 @@ class RecordingService : Service() {
         recorder = mediaRecorder
         reunion.audioFilePath = file.absolutePath
         AppState.upsertReunion(reunion)
+    }
+
+    private fun startFileTranscription(id: String?, audioPath: String?) {
+        if (AppState.recordingState.active) return
+        val reunion = id?.let { AppState.reunion(it) } ?: return
+        if (audioPath.isNullOrBlank() || !File(audioPath).exists()) {
+            AppState.recordingState = AppState.recordingState.copy(
+                error = "Fichier audio introuvable."
+            )
+            return
+        }
+        modeFichier = true
+        reunionId = reunion.id
+        startEpochMs = System.currentTimeMillis()
+        startForeground(NOTIFICATION_ID, buildNotification(reunion.title))
+        AppState.recordingState = RecordingState(active = true, reunionId = reunion.id)
+        startAudioPlayback(audioPath)
+        if (!AppState.recordingState.active) return
+        startTranscription()
+        handler.post(ticker)
+    }
+
+    private fun startAudioPlayback(audioPath: String) {
+        val player = MediaPlayer()
+        try {
+            player.setDataSource(audioPath)
+            player.setOnCompletionListener { stopRecording() }
+            player.prepare()
+            dureeAudioMs = player.duration.toLong()
+            player.start()
+            mediaPlayer = player
+        } catch (e: Exception) {
+            player.release()
+            val message = "Lecture audio impossible : ${e.message}"
+            stopRecording()
+            AppState.recordingState = AppState.recordingState.copy(error = message)
+        }
     }
 
     private fun startTranscription() {
@@ -209,18 +255,26 @@ class RecordingService : Service() {
         if (id != null) {
             val reunion = AppState.reunion(id)
             if (reunion != null) {
-                reunion.durationMs = System.currentTimeMillis() - startEpochMs
-                val file = audioFile
-                if (file != null && file.exists() && file.length() > 0L) {
-                    reunion.audioFilePath = file.absolutePath
+                reunion.durationMs = if (modeFichier) {
+                    dureeAudioMs
                 } else {
-                    file?.delete()
-                    reunion.audioFilePath = null
+                    System.currentTimeMillis() - startEpochMs
+                }
+                if (!modeFichier) {
+                    val file = audioFile
+                    if (file != null && file.exists() && file.length() > 0L) {
+                        reunion.audioFilePath = file.absolutePath
+                    } else {
+                        file?.delete()
+                        reunion.audioFilePath = null
+                    }
                 }
                 AppState.upsertReunion(reunion)
             }
         }
         audioFile = null
+        modeFichier = false
+        dureeAudioMs = 0
         AppState.recordingState = RecordingState()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
             stopForeground(STOP_FOREGROUND_REMOVE)
@@ -254,6 +308,15 @@ class RecordingService : Service() {
         } catch (_: Exception) {
         }
         recorder = null
+        try {
+            mediaPlayer?.stop()
+        } catch (_: Exception) {
+        }
+        try {
+            mediaPlayer?.release()
+        } catch (_: Exception) {
+        }
+        mediaPlayer = null
     }
 
     private fun buildNotification(title: String): Notification {
@@ -285,7 +348,9 @@ class RecordingService : Service() {
     companion object {
         private const val ACTION_START = "action_start"
         private const val ACTION_STOP = "action_stop"
+        private const val ACTION_TRANSCRIBE_FILE = "action_transcribe_file"
         private const val EXTRA_REUNION_ID = "reunion_id"
+        private const val EXTRA_AUDIO_PATH = "audio_path"
         private const val NOTIFICATION_ID = 1001
 
         fun start(context: Context, reunionId: String) {
@@ -294,6 +359,16 @@ class RecordingService : Service() {
                 Intent(context, RecordingService::class.java)
                     .setAction(ACTION_START)
                     .putExtra(EXTRA_REUNION_ID, reunionId)
+            )
+        }
+
+        fun transcrireFichier(context: Context, reunionId: String, audioPath: String) {
+            ContextCompat.startForegroundService(
+                context,
+                Intent(context, RecordingService::class.java)
+                    .setAction(ACTION_TRANSCRIBE_FILE)
+                    .putExtra(EXTRA_REUNION_ID, reunionId)
+                    .putExtra(EXTRA_AUDIO_PATH, audioPath)
             )
         }
 

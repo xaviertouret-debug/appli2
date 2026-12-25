@@ -1,8 +1,12 @@
 package com.xaviertouret.reunicr.ui
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
 import android.media.MediaPlayer
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -18,6 +22,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Flag
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Delete
@@ -43,15 +48,18 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.xaviertouret.reunicr.AppState
+import androidx.core.content.ContextCompat
 import com.xaviertouret.reunicr.cr.DocxExporter
 import com.xaviertouret.reunicr.data.Dossier
 import com.xaviertouret.reunicr.data.ExportMode
 import com.xaviertouret.reunicr.data.Reunion
+import com.xaviertouret.reunicr.recorder.RecordingService
 import java.io.File
 import java.util.UUID
 
@@ -94,6 +102,31 @@ fun MeetingDetailScreen(
         return
     }
 
+    val recording = AppState.recordingState
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            reunion.audioFilePath?.let { path ->
+                RecordingService.transcrireFichier(context, reunion.id, path)
+            }
+        }
+    }
+
+    fun demarrerTranscriptionAudio() {
+        val path = reunion.audioFilePath ?: return
+        val granted = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.RECORD_AUDIO
+        ) == PackageManager.PERMISSION_GRANTED
+        if (granted) {
+            RecordingService.transcrireFichier(context, reunion.id, path)
+        } else {
+            permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+        }
+    }
+
     fun exportFile(): File = File(AppState.storage.exportsDir, docxFileName(reunion.title))
 
     Scaffold(
@@ -133,8 +166,43 @@ fun MeetingDetailScreen(
                             TextButton(onClick = { showParticipantDialog = true }) {
                                 Text("+ Participant")
                             }
-                            if (!reunion.audioFilePath.isNullOrBlank()) {
+                            if (!reunion.audioFilePath.isNullOrBlank()
+                                && !(recording.active && recording.reunionId == reunion.id)
+                            ) {
                                 AudioButton(reunion.audioFilePath!!)
+                            }
+                        }
+                        if (!reunion.audioFilePath.isNullOrBlank()) {
+                            val transcriptionEnCours =
+                                recording.active && recording.reunionId == reunion.id
+                            if (transcriptionEnCours) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(Icons.Default.Mic, contentDescription = null, tint = Color.Red)
+                                    Spacer(Modifier.width(8.dp))
+                                    Text("Transcription en cours… ${formatDuration(recording.elapsedMs)}")
+                                    Spacer(Modifier.width(8.dp))
+                                    TextButton(onClick = { RecordingService.stop(context) }) {
+                                        Text("Arrêter")
+                                    }
+                                }
+                            } else {
+                                Button(onClick = { demarrerTranscriptionAudio() }) {
+                                    Icon(Icons.Default.Mic, contentDescription = null)
+                                    Spacer(Modifier.width(8.dp))
+                                    Text("Transcrire l'audio (lecture + micro)")
+                                }
+                                Text(
+                                    "L'audio sera lu au haut-parleur pendant que le micro écoute. " +
+                                        "Attribuez ensuite les locuteurs intervention par intervention.",
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            }
+                            recording.error?.let { message ->
+                                Text(
+                                    message,
+                                    color = MaterialTheme.colorScheme.error,
+                                    style = MaterialTheme.typography.bodySmall
+                                )
                             }
                         }
                     }

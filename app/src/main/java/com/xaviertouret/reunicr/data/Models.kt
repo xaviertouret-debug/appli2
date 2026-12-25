@@ -37,6 +37,11 @@ data class AppSettings(
     var anonymizeByDefault: Boolean = false
 )
 
+enum class ExportMode {
+    COMPLET,
+    SYNTHESE
+}
+
 data class RecordingState(
     val active: Boolean = false,
     val reunionId: String? = null,

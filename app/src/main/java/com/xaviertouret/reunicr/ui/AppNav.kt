@@ -46,6 +46,14 @@ fun AppNav() {
             val id = backStackEntry.arguments?.getString("id").orEmpty()
             MeetingDetailScreen(
                 reunionId = id,
+                onBack = { navController.popBackStack() },
+                onOpenSynthese = { reunionId -> navController.navigate("synthese/$reunionId") }
+            )
+        }
+        composable("synthese/{id}") { backStackEntry ->
+            val id = backStackEntry.arguments?.getString("id").orEmpty()
+            SyntheseScreen(
+                reunionId = id,
                 onBack = { navController.popBackStack() }
             )
         }

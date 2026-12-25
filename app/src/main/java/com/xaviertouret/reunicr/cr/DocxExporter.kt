@@ -10,6 +10,7 @@ import android.os.Environment
 import android.provider.MediaStore
 import androidx.core.content.FileProvider
 import com.xaviertouret.reunicr.data.AppSettings
+import com.xaviertouret.reunicr.data.ExportMode
 import com.xaviertouret.reunicr.data.Reunion
 import com.xaviertouret.reunicr.data.TranscriptSegment
 import java.io.ByteArrayOutputStream
@@ -36,10 +37,21 @@ object DocxExporter {
         val heightEmu: Int
     )
 
-    fun exportDocx(reunion: Reunion, settings: AppSettings, anonymize: Boolean, outFile: File) {
+    fun exportDocx(
+        reunion: Reunion,
+        settings: AppSettings,
+        anonymize: Boolean,
+        outFile: File,
+        mode: ExportMode = ExportMode.COMPLET
+    ) {
         val document = if (anonymize) Anonymizer.anonymize(reunion) else reunion
         val logo = loadImage(settings.orgLogoPath, 300)
         val headerImage = loadImage(settings.headerTemplatePath, 1600)
+        val contenuDocument = if (mode == ExportMode.SYNTHESE) {
+            documentSyntheseXml(ExecutiveSummarizer.resumer(document), anonymize)
+        } else {
+            documentXml(document, anonymize)
+        }
         ZipOutputStream(FileOutputStream(outFile).buffered()).use { zip ->
             fun write(name: String, content: ByteArray) {
                 zip.putNextEntry(ZipEntry(name))
@@ -51,7 +63,7 @@ object DocxExporter {
 
             write("[Content_Types].xml", contentTypesXml())
             write("_rels/.rels", rootRelsXml())
-            write("word/document.xml", documentXml(document, anonymize))
+            write("word/document.xml", contenuDocument)
             write("word/styles.xml", stylesXml())
             write("word/_rels/document.xml.rels", documentRelsXml())
             write("word/header1.xml", headerXml(settings, logo, headerImage))
@@ -166,7 +178,10 @@ object DocxExporter {
             body.append(paragraphWithBoldPrefix(prefix, segment.text))
         }
 
-        return """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+        return envelope(body)
+    }
+
+    private fun envelope(body: CharSequence): String = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <w:document xmlns:w="$W_NS" xmlns:r="$R_NS">
 <w:body>
 $body
@@ -177,6 +192,62 @@ $body
 </w:sectPr>
 </w:body>
 </w:document>"""
+
+    private fun documentSyntheseXml(synthese: SyntheseExecutive, anonymized: Boolean): String {
+        val body = StringBuilder()
+        body.append(paragraph("Synthèse exécutive de réunion", bold = true, sizeHalfPoints = 36, after = 240))
+        if (anonymized) {
+            body.append(
+                paragraph(
+                    "Version anonymisée : les identités ont été remplacées par des pseudonymes.",
+                    bold = true,
+                    sizeHalfPoints = 20,
+                    after = 240
+                )
+            )
+        }
+        body.append(paragraph(synthese.titre, bold = true, sizeHalfPoints = 28, after = 120))
+        body.append(paragraph("Date : ${synthese.dateLabel}", after = 120))
+        body.append(paragraph("Durée : ${synthese.dureeLabel}", after = 120))
+        body.append(paragraph("Participants : ${synthese.participantsLabel}", after = 240))
+
+        body.append(paragraph("Points clés", bold = true, sizeHalfPoints = 28, after = 120))
+        if (synthese.pointsCles.isEmpty()) {
+            body.append(paragraph("Aucun point clé identifié.", after = 120))
+        }
+        synthese.pointsCles.forEach { point ->
+            body.append(paragraphWithBoldPrefix("${point.locuteur} : ", point.texte))
+        }
+
+        body.append(paragraph("Relevé de décisions", bold = true, sizeHalfPoints = 28, after = 120))
+        if (synthese.decisions.isEmpty()) {
+            body.append(paragraph("Aucune décision relevée.", after = 240))
+        } else {
+            body.append(decisionsTable(synthese.decisions))
+        }
+
+        body.append(paragraph("Actions à suivre", bold = true, sizeHalfPoints = 28, after = 120))
+        if (synthese.actions.isEmpty()) {
+            body.append(paragraph("Aucune action identifiée.", after = 120))
+        }
+        synthese.actions.forEach { action ->
+            val details = listOfNotNull(
+                action.responsable.takeIf { it.isNotBlank() }?.let { "Responsable : $it" },
+                action.echeance.takeIf { it.isNotBlank() }?.let { "Échéance : $it" }
+            ).joinToString(" — ")
+            val suffixe = if (details.isNotBlank()) " ($details)" else ""
+            body.append(paragraph("• ${action.decision}$suffixe", after = 100))
+        }
+
+        body.append(
+            paragraph(
+                "Synthèse générée localement à partir de la transcription " +
+                    "(${synthese.nombreMots} mots, ≈ ${synthese.nombrePagesEstime} page(s)). " +
+                    "La transcription complète reste disponible dans l'application.",
+                after = 120
+            )
+        )
+        return envelope(body)
     }
 
     private fun decisionsTable(decisions: List<TranscriptSegment>): String {

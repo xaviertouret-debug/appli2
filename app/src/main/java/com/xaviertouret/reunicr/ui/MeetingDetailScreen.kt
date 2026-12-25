@@ -23,6 +23,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -46,6 +47,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.xaviertouret.reunicr.AppState
 import com.xaviertouret.reunicr.cr.DocxExporter
+import com.xaviertouret.reunicr.data.ExportMode
 import com.xaviertouret.reunicr.data.Reunion
 import java.io.File
 import java.util.UUID
@@ -54,7 +56,8 @@ import java.util.UUID
 @Composable
 fun MeetingDetailScreen(
     reunionId: String,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onOpenSynthese: (String) -> Unit
 ) {
     val context = LocalContext.current
     val reunion = AppState.reunion(reunionId)
@@ -64,6 +67,7 @@ fun MeetingDetailScreen(
     var newParticipantName by remember { mutableStateOf("") }
     var showDeleteDialog by remember { mutableStateOf(false) }
     var anonymize by remember { mutableStateOf(AppState.settings.anonymizeByDefault) }
+    var exportMode by remember { mutableStateOf(ExportMode.COMPLET) }
 
     if (reunion == null) {
         Scaffold(
@@ -196,10 +200,32 @@ fun MeetingDetailScreen(
                 }
             }
             item {
+                Text("Contenu de l'export", style = MaterialTheme.typography.titleSmall)
+            }
+            item {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(
+                        selected = exportMode == ExportMode.COMPLET,
+                        onClick = { exportMode = ExportMode.COMPLET },
+                        label = { Text("Compte rendu complet") }
+                    )
+                    FilterChip(
+                        selected = exportMode == ExportMode.SYNTHESE,
+                        onClick = { exportMode = ExportMode.SYNTHESE },
+                        label = { Text("Synthèse exécutive (2-3 pages max)") }
+                    )
+                }
+            }
+            item {
+                TextButton(onClick = { onOpenSynthese(reunion.id) }) {
+                    Text("Aperçu de la synthèse exécutive")
+                }
+            }
+            item {
                 Button(
                     onClick = {
                         val file = exportFile()
-                        DocxExporter.exportDocx(reunion, AppState.settings, anonymize, file)
+                        DocxExporter.exportDocx(reunion, AppState.settings, anonymize, file, mode = exportMode)
                         DocxExporter.share(context, file)
                     },
                     modifier = Modifier.fillMaxWidth()
@@ -211,7 +237,7 @@ fun MeetingDetailScreen(
                 Button(
                     onClick = {
                         val file = exportFile()
-                        DocxExporter.exportDocx(reunion, AppState.settings, anonymize, file)
+                        DocxExporter.exportDocx(reunion, AppState.settings, anonymize, file, mode = exportMode)
                         val saved = DocxExporter.saveToDocuments(context, file, file.name)
                         val message = if (saved) {
                             "Compte rendu enregistré dans Documents."

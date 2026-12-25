@@ -21,6 +21,11 @@ et produire un compte rendu structuré avec relevé de décisions, exportable en
   - titre, date, durée, participants, tableau des décisions, transcription ;
   - partage via la feuille de partage Android ou enregistrement direct dans le dossier
     Documents (Android 10+).
+- **Synthèse exécutive** : génère automatiquement un compte rendu de **2 à 3 pages maximum**
+  à partir de la transcription (points clés sélectionnés, relevé de décisions, actions à
+  suivre), avec aperçu dans l'application et export Word dédié. La synthèse est calculée
+  **localement** par sélection des passages clés (aucun service d'IA cloud) et l'option
+  « Synthèse exécutive » est disponible dans la section Export Word.
 - **Anonymisation avant export/partage** : les noms des locuteurs et participants sont
   remplacés par des pseudonymes (`Intervenant 1`, `Intervenant 2`, …), y compris dans le
   texte des interventions et les responsables de décisions. L'option est activable à la

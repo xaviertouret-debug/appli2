@@ -32,7 +32,7 @@ import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.EventNote
+import androidx.compose.material.icons.automirrored.filled.EventNote
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Settings
@@ -524,7 +524,7 @@ private fun DashboardHeader(
                 StatistiqueDashboard(
                     libelle = "À venir",
                     valeur = nbAVenir,
-                    icone = Icons.Default.EventNote,
+                    icone = Icons.AutoMirrored.Filled.EventNote,
                     selectionne = filtre == "a_venir",
                     modifier = Modifier.weight(1f),
                     onClick = { onSelectFiltre("a_venir") }
